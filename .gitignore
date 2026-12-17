@@ -1,0 +1,26 @@
+# Dependências e saídas locais
+node_modules/
+coverage/
+dist/
+*.log
+
+# Cache de baterias e notas gerado pelo servidor
+/data/
+
+# Configuração local e credenciais
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+/.vercel/
+/.render/
+
+# Arquivos do sistema e ferramentas locais
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+/.codex/
+/.claude/
