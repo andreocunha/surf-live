@@ -1,0 +1,54 @@
+#tvActions { display: inline-flex; }
+#tvActions svg, #tvDlg svg { width: 22px; height: 22px; stroke: currentColor; stroke-width: 1.7; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#tvActions svg { width: 17px; height: 17px; }
+#tvMore { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; }
+#tvMore:hover { text-decoration: underline; }
+#tvActions button:hover { background: var(--line); }
+#tvDlg {
+  width: min(430px, calc(100vw - 24px)); padding: 24px 16px 12px;
+  border: 1px solid var(--line); border-radius: 28px; background: var(--panel);
+  color: var(--text); box-shadow: 0 16px 72px #0006; font-size: 15px;
+  --soft: var(--muted); --blue-tv: var(--accent);
+}
+#tvDlg::backdrop { background: #0009; backdrop-filter: blur(3px); }
+#tvDlg button { color: inherit; cursor: pointer; background: none; border: none; border-radius: 14px; }
+#tvDlg button:hover, #tvDlg summary:hover { background: var(--panel2); }
+#tvDlg button:focus-visible, #tvDlg summary:focus-visible { outline: 2px solid var(--blue-tv); }
+#tvDlg button:disabled { cursor: default; opacity: .6; }
+#tvDlg [hidden] { display: none; }
+.tv-top { display: flex; align-items: center; margin: 0 0 10px 12px; gap: 2px; }
+.tv-top h2 { font-size: 22px; margin: 0; letter-spacing: -.5px; flex: 1; }
+.tv-top button { width: 40px; height: 40px; display: grid; place-items: center; }
+#tvDlg .tv-top button { border-radius: 50%; color: var(--muted); }
+#tvIntro, #tvMessage { margin: 0 12px 14px; color: var(--soft); line-height: 1.45; }
+#tvMessage { font-size: 14px; padding-top: 8px; }
+#tvMessage[data-kind="error"] { color: var(--live); }
+#tvMessage[data-kind="success"] { color: var(--ok); }
+.tv-choice { width: 100%; display: flex; gap: 16px; align-items: center; text-align: left; padding: 15px 12px; }
+#tvDlg .tv-choice svg { width: 27px; height: 27px; }
+.tv-choice span { min-width: 0; overflow-wrap: anywhere; font-size: 17px; font-weight: 500; }
+.tv-choice small { display: block; color: var(--soft); font-size: 13px; font-weight: 400; margin-top: 2px; }
+#tvDlg .tv-choice[aria-busy="true"], #tvDlg .tv-choice[aria-busy="true"] small { color: var(--blue-tv); opacity: 1; }
+#tvRefresh:disabled svg { color: var(--blue-tv); animation: tv-spin 1s linear infinite; }
+@keyframes tv-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #tvRefresh:disabled svg { animation: none; } }
+#tvHelp { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 6px; }
+#tvHelp summary { cursor: pointer; list-style: none; color: var(--blue-tv); display: flex; justify-content: space-between; align-items: center; padding: 14px 12px; border-radius: 12px; font-size: 14px; font-weight: 500; }
+#tvHelp summary::-webkit-details-marker { display: none; }
+#tvHelp summary svg { width: 18px; height: 18px; }
+#tvHelp[open] summary svg { transform: rotate(180deg); }
+#tvHelp p { margin: 2px 12px 14px; font-size: 14px; color: var(--soft); }
+.tv-manual { display: flex; align-items: center; gap: 14px; margin: 0 12px 12px; }
+.tv-manual img { width: 96px; height: 96px; padding: 4px; background: white; border-radius: 8px; }
+.tv-manual a { color: inherit; overflow-wrap: anywhere; user-select: all; font-size: 14px; }
+
+body.tv #tvActions, body.tv .heats-section { display: none; }
+body.tv .compact .scoreboard { grid-column: 1/-1; width: min(100%, 1100px); justify-self: center; }
+@media (min-width: 1100px) {
+  body.tv main { grid-template-columns: minmax(0, 1fr) 36%; }
+  body.tv .competitor .a-name, body.tv h2 { font-size: 24px; }
+  body.tv .competitor .points b { font-size: 38px; }
+  body.tv .a-meta, body.tv .a-sit, body.tv .heat-title, body.tv .wave, body.tv .judges, body.tv .wave .n, body.tv summary { font-size: 18px; }
+  body.tv .next-call-clock b { font-size: 40px; }
+  body.tv .competitor .av { width: 70px; }
+}

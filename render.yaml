@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: surf-live
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"

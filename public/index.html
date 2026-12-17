@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Surf ao vivo</title>
+<meta name="theme-color" content="#f4f7f9">
+<script>
+  try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'; } catch {}
+</script>
+<link rel="stylesheet" href="/surf.css">
+<link rel="stylesheet" href="/tv.css">
+<link rel="stylesheet" href="/mobile.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <symbol id="wavesIcon" viewBox="0 0 24 24"><path d="M2 6q2.5 2.8 5 0t5 0 5 0 5 0M2 12q2.5 2.8 5 0t5 0 5 0 5 0M2 18q2.5 2.8 5 0t5 0 5 0 5 0"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+</svg>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 44 36" aria-hidden="true" fill="currentColor" stroke="none">
+        <path d="M0 25C10 24 12 5 28 4c7-1 13 3 15 9-7-6-14-3-14 3 0 5 5 8 13 8-7 3-15 2-20-2C15 18 12 30 0 25Z"/>
+        <path d="M1 29c11 3 15-8 22-3 6 4 12 3 19 2-8 6-14 5-21 2-6-3-11 6-20-1Z"/>
+      </svg>
+      <span>Surf<span>Live</span></span>
+    </div>
+    <span id="playingTitle" hidden></span>
+    <div class="conn" id="conn" role="status"><span class="dot"></span><span id="connText">Conectando…</span></div>
+    <div id="tvActions">
+      <button class="btn sm" id="tvBtn" aria-label="Ver na TV" aria-haspopup="dialog" aria-controls="tvDlg">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8V5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-7M2 12a8 8 0 0 1 8 8M2 16a4 4 0 0 1 4 4M2 20h.1"/></svg><span>Ver na TV</span>
+      </button>
+    </div>
+    <button id="theme" class="btn square" aria-label="Alternar tema">
+      <svg class="moon" viewBox="0 0 24 24"><path d="M20.6 14A9 9 0 0 1 10 3.4 9 9 0 1 0 20.6 14Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19m0-14-1.4 1.4M6.4 17.6 5 19"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <section class="panel video-panel" aria-label="Transmissão">
+    <div class="screen">
+      <div class="video-wrap" id="video"></div>
+      <button id="exitCinema" title="Voltar ao placar" aria-label="Voltar ao placar">
+        <svg viewBox="0 0 24 24"><path d="M9 4v5H3m18 0h-6V4m0 16v-5h6M3 15h6v5"/></svg>
+      </button>
+      <button id="play" type="button" aria-label="Assistir à transmissão" title="Assistir à transmissão">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M6 4.8a1.8 1.8 0 0 1 2.7-1.6l12 7.2a1.85 1.85 0 0 1 0 3.2l-12 7.2A1.8 1.8 0 0 1 6 19.2Z"/></svg>
+      </button>
+      <div class="caption">
+        <h1 id="title">Surf ao vivo</h1>
+        <span id="place" hidden><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>Pipeline, Havaí</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button id="scoresOnly" title="Ocultar o vídeo e acompanhar apenas as notas">
+        <svg class="off" viewBox="0 0 24 24"><path d="m2 2 20 20M8 5h6a2 2 0 0 1 2 2v5m0-2 6-4v12l-3-2M2 6v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/></svg>
+        <svg class="on" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-4v12l-6-4"/></svg>
+        <span>Somente placar</span>
+      </button>
+      <button id="interval" hidden>Pular intervalo</button>
+      <div id="replay" hidden>
+        <button id="rewind" title="Voltar até 15 segundos" aria-label="Voltar até 15 segundos">
+          <svg viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6"/></svg>15 s
+        </button>
+        <button id="goLive" hidden>Voltar ao vivo</button>
+      </div>
+      <span id="videoNote" role="status"></span>
+      <button id="tvMore" hidden aria-haspopup="dialog" aria-controls="tvDlg">Outras opções de TV</button>
+      <div class="lang" id="lang" role="group" aria-label="Idioma da transmissão">
+        <button data-l="pt" title="Português" aria-label="Português" class="on">PT</button>
+        <button data-l="en" title="English" aria-label="English">EN</button>
+      </div>
+      <a id="wslLink" href="#" aria-label="Assistir na WSL" title="Assistir na WSL" target="_blank" rel="noopener" hidden>WSL <svg><use href="#arrow"/></svg></a>
+      <button id="expand" class="square" title="Ampliar vídeo" aria-label="Ampliar vídeo">
+        <svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></svg>
+      </button>
+    </div>
+  </section>
+  <aside class="panel scoreboard">
+    <div class="panel-hd">
+      <svg><use href="#wavesIcon"/></svg><h2 id="liveTitle">Na água</h2>
+      <span id="liveBadge"></span>
+    </div>
+    <div id="live"><div class="empty">Aguardando dados…</div></div>
+    <section class="next-call" id="nextCall" aria-labelledby="nextCallTitle">
+      <div class="next-call-summary">
+        <h2 id="nextCallTitle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Próxima chamada</h2>
+        <a id="nextCallSource" href="https://www.worldsurfleague.com/" aria-label="Ver chamada na WSL" title="Ver chamada na WSL" target="_blank" rel="noopener"><svg><use href="#arrow"/></svg></a>
+      </div>
+      <div class="next-call-clock" id="nextCallClock" role="timer" aria-label="Tempo até a próxima chamada" hidden>
+        <div><b id="nextCall-hours">00</b><small>horas</small></div><span aria-hidden="true">:</span>
+        <div><b id="nextCall-minutes">00</b><small>min</small></div><span aria-hidden="true">:</span>
+        <div><b id="nextCall-seconds">00</b><small>seg</small></div>
+      </div>
+      <p id="nextCallInfo" role="status">Consultando horário na WSL…</p>
+    </section>
+  </aside>
+  <section class="heats-section">
+    <div class="heat-nav">
+      <h2>Baterias</h2>
+      <div class="tabs" id="eventTabs" role="group" aria-label="Categoria"></div>
+      <div class="tabs rounds" id="roundTabs" role="group" aria-label="Rodada"></div>
+    </div>
+    <div class="round-body" id="roundBody"></div>
+    <div id="updated"></div>
+  </section>
+</main>
+
+<dialog id="heatDlg" aria-labelledby="dlgTitle">
+  <div class="panel-hd sheet-head"><span id="dlgTitle"></span><span id="heatStatus"></span><span class="sp"></span><button class="close" onclick="heatDlg.close()" aria-label="Fechar">×</button></div>
+  <div class="dlg-body" id="dlgBody"></div>
+</dialog>
+
+<dialog id="tvDlg" aria-labelledby="tvTitle" aria-describedby="tvIntro">
+  <div class="tv-top sheet-head">
+    <h2 id="tvTitle">Ver na TV</h2>
+    <button id="tvRefresh" aria-label="Buscar novamente" title="Buscar novamente">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5v6h-6M20 11a8 8 0 1 0-2 6"/></svg>
+    </button>
+    <button id="tvClose" aria-label="Fechar" autofocus>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+    </button>
+  </div>
+  <div class="tv-body">
+    <p id="tvIntro">Escolha um aparelho na mesma rede Wi-Fi para assistir à transmissão.</p>
+    <div id="tvDevices"></div>
+    <div id="tvNative"></div>
+    <p id="tvMessage" role="status" hidden></p>
+    <details id="tvHelp">
+      <summary>Conectar pelo endereço<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <p>Digite o endereço no navegador da TV para ver o vídeo e as notas. O QR code abre a mesma página no celular.</p>
+      <div class="tv-manual">
+        <img id="tvQr" alt="QR code do modo TV">
+        <a id="tvUrl" target="_blank" rel="noopener"></a>
+      </div>
+    </details>
+  </div>
+  <template id="tvChoice">
+    <button class="tv-choice" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM8 21h8m-4-3v3"/></svg>
+      <span><span></span><small></small></span>
+    </button>
+  </template>
+</dialog>
+
+<div id="toasts"></div>
+
+<script type="module">
+import { standings, waveAverage } from './standings.js';
+import { setupLandscape, setupSheet } from './mobile.js';
+import { setupNextCall } from './next-call.js';
+import { setupTv } from './tv.js';
+import { monitorPlaylist } from './breaks.js';
+import { videoSource, playWsl, replayTarget } from './video.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => (n == null ? '–' : n.toFixed(2));
+const SINGLET = { yellow: 'var(--yellow)', blue: 'var(--blue)', red: 'var(--red)', white: 'var(--white)', black: 'var(--black)', green: 'var(--green)', pink: 'var(--pink)' };
+const singlet = (s) => SINGLET[s] || 'var(--line2)';
+function preference(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function remember(key, value) {
+  try { localStorage.setItem(key, value); } catch {}
+}
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  const label = theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro';
+  $('#theme').title = label;
+  $('#theme').setAttribute('aria-label', label);
+  $('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+}
+applyTheme(document.documentElement.dataset.theme || 'light');
+$('#theme').onclick = () => {
+  const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(theme);
+  remember('theme', theme);
+};
+const params = new URLSearchParams(location.search);
+
+let S = null;               // latest server state
+let freshIds = new Set();   // waves that just arrived (for the animation)
+let ui = {};
+try { ui = JSON.parse(preference('ui')) || {}; } catch {} // { event, rounds: {eventId: roundId} }
+const saveUi = () => remember('ui', JSON.stringify(ui));
+
+// ---------- translation ----------
+const ROUND_PT = { QF: 'Quartas', SF: 'Semi', Final: 'Final', Quarterfinals: 'Quartas de final', Semifinals: 'Semifinal' };
+function heatName(name) {
+  if (!name) return 'Bateria';
+  return name
+    .replace(/^(R(\d+)|QF|SF)\s+Heat\s+(\d+)/i, (_, r, n, h) => `${n ? 'Round ' + n : ROUND_PT[r.toUpperCase()]} · Bateria ${h}`)
+    .replace(/^(Quarterfinals|Semifinals)\s*-\s*Heat\s*(\d+)/i, (_, r, h) => `${ROUND_PT[r]} · Bateria ${h}`)
+    .replace(/\s*-\s*Heat\s*(\d+)/i, ' · Bateria $1')
+    .replace(/^Heat\s+(\d+)/i, 'Bateria $1');
+}
+function athleteName(n) {
+  return (n || '').replace(/^(R(\d+)|QF|SF) Heat (\d+) Winner$/i, (_, r, n2, h) => `Venc. ${n2 ? 'R' + n2 : ROUND_PT[r.toUpperCase()]} ${h}`);
+}
+function roundLabel(name) {
+  if (/^Final/i.test(name)) return 'Final';
+  if (/^SF|^Semi/i.test(name)) return 'Semifinal';
+  if (/^QF|^Quarter/i.test(name)) return 'Quartas de final';
+  const m = (name || '').match(/^R(\d+)/i);
+  return m ? `Round ${m[1]}` : name;
+}
+const HEAT_ST = { active: ['ao vivo', 'live'], over: ['encerrada', 'done'], upcoming: ['próxima', 'next'], standby: ['em espera', 'next'] };
+const chip = (map, st) => { const [t, c] = map[st] || [st || '', '']; return t ? `<span class="chip ${c}">${esc(t)}</span>` : ''; };
+const eventLabel = (e) => (e.gender === 'M' ? 'Masculino' : e.gender === 'F' ? 'Feminino' : e.label);
+function situation(s) {
+  if (!s) return '';
+  const tr = s.replace(/^Wins? By/i, 'Vence por').replace(/^Needs/i, 'Precisa de').replace(/^Combo/i, 'Combo');
+  const cls = /^Win/i.test(s) ? 'win' : /^Need|^Combo/i.test(s) ? 'need' : '';
+  return `<div class="a-sit ${cls}">${esc(tr)}</div>`;
+}
+function advancement(a) {
+  const s = a.advancement || '';
+  if (/^Adv/i.test(s)) return `<div class="a-sit win">Avançou${a.advancesTo ? ' → ' + esc(heatName(a.advancesTo)) : ''}</div>`;
+  const m = s.match(/Elim\.? in (\d+)/i);
+  if (m) return `<div class="a-sit out">Eliminado · ${m[1]}º lugar${a.points ? ' · ' + esc(a.points) + ' pts' : ''}</div>`;
+  return s ? `<div class="a-sit">${esc(s)}</div>` : '';
+}
+
+// ---------- small components ----------
+function avatar(a) {
+  const initials = (athleteName(a.name || a.short).match(/\b\w/g) || []).slice(0, 2).join('');
+  const img = a.photo ? `<img src="${esc(a.photo)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${esc(initials)}'}))">` : `<span>${esc(initials)}</span>`;
+  return `<div class="av" style="--ring:${singlet(a.singlet)}">${img}</div>`;
+}
+const flag = (a) => (a.flag ? `<img class="flag" onerror="this.hidden=true" src="${esc(a.flag)}" alt="">` : '');
+
+// A pending wave never changes the athlete total or drops any votes.
+function votesHtml(judges = []) {
+  const size = Math.max(5, judges.length);
+  const count = judges.filter(j => Number.isFinite(j.score)).length;
+  const status = count === size ? 'Aguardando média' : `Em avaliação · ${count}/${size}`;
+  return `<span class="vote-status">${status}</span>
+    <span class="vote-grid">${Array.from({ length: size }, (_, i) => {
+      const judge = judges[i];
+      const value = Number.isFinite(judge?.score) ? judge.score.toFixed(1) : null;
+      const label = 'Juiz ' + (i + 1) + (judge?.country ? ' · ' + judge.country : '');
+      return `<span class="vote ${value ? 'received' : ''}" title="${esc(label)}" aria-label="${esc(label)}, ${value || 'aguardando'}">
+        <small>${judge?.flag ? flag(judge) : ''}J${i + 1}</small><b>${value || '–'}</b>
+      </span>`;
+    }).join('')}</span>`;
+}
+
+function pendingHtml(waves, judges) {
+  return waves.filter(w => w.score == null).map(w => `
+    <div class="pending-wave" role="status" aria-atomic="true">
+      <strong>Onda ${w.n ?? ''}</strong>
+      <div class="votes" data-wave="${esc(w.id)}">${votesHtml(judges?.[w.id])}</div>
+    </div>`).join('');
+}
+
+// With 5 judges, the WSL discards the highest and the lowest score.
+function judgesHtml(js) {
+  if (!js?.length) return '<span class="wait">notas dos juízes…</span>';
+  let hi = -1, lo = -1;
+  if (js.length >= 5 && js.every(j => Number.isFinite(j.score))) {
+    hi = js.reduce((m, j, i) => (j.score > js[m].score ? i : m), 0);
+    lo = js.reduce((m, j, i) => (j.score < js[m].score && i !== hi ? i : m), hi === 0 ? 1 : 0);
+  }
+  return js.map((j, i) =>
+    `<span class="judge ${i === hi || i === lo ? 'drop' : ''}" title="Juiz ${i + 1}${j.country ? ' · ' + esc(j.country) : ''}">${j.flag ? `<img onerror="this.hidden=true" src="${esc(j.flag)}" alt="${esc(j.country || '')}">` : ''}${j.score?.toFixed(1) ?? '–'}</span>`
+  ).join('');
+}
+
+function wavesHtml(list, judges, newestFirst) {
+  const waves = [...list].sort((x, y) => newestFirst ? (y.n ?? 0) - (x.n ?? 0) : (x.n ?? 0) - (y.n ?? 0));
+  if (!waves.length) return '';
+  return `<div class="waves">${waves.map((w) => `
+    <div class="wave ${w.counted ? 'counted' : ''} ${freshIds.has(w.id) ? 'fresh' : ''}">
+      <span class="n">Onda ${w.n ?? ''}</span>
+      <span class="s">${fmt(w.score)}</span>
+      <span class="judges" data-wave="${esc(w.id)}">${w.id ? judgesHtml(judges?.[w.id]) : ''}</span>
+    </div>`).join('')}</div>`;
+}
+
+function athleteHtml(a, { judges, newestFirst = true, finished = false } = {}) {
+  const waves = a.waves.length;
+  return `
+    <div class="athlete">
+      <div class="singlet" style="background:${singlet(a.singlet)}"></div>
+      ${avatar(a)}
+      <div>
+        <div class="a-name">${esc(athleteName(a.name || a.short))}</div>
+        <div class="a-meta">${flag(a)}${esc(a.country || '')}${waves ? ` · ${waves} onda${waves > 1 ? 's' : ''}` : ''}${a.counted ? ` · ${esc(a.counted)}` : ''}</div>
+        ${finished ? advancement(a) : situation(a.situation)}
+      </div>
+      <div class="a-total">${fmt(a.total)}<small>total</small></div>
+    </div>
+    ${wavesHtml(a.waves.filter(w => w.score != null), judges, newestFirst)}`;
+}
+
+// ---------- video ----------
+const requestedLang = params.get('language');
+let lang = ['pt', 'en'].includes(requestedLang) ? requestedLang : preference('lang') === 'en' ? 'en' : 'pt';
+let videoKey = '';
+let stopVideo;
+let muted = false;
+let volume = 1;
+const wslUrl = (l) => (S?.event?.url ? `${S.event.url}?language=${l}` : '#');
+const videoBox = $('#video');
+const videoNote = $('#videoNote');
+const main = document.querySelector('main');
+
+function updateTitle() {
+  const active = S?.live?.some((h) => h.status === 'active');
+  const edition = videoBox.querySelector('video')?.readyState >= 2 ? ' · ' + lang.toUpperCase() : '';
+  document.title = (active ? '🔴 ' : '') + (S?.event?.name || 'Surf ao vivo') + edition;
+}
+
+const tvMode = location.pathname === '/tv' || params.has('tv');
+let compact = preference('scoresOnly') === 'true';
+let watching = tvMode && !compact;
+
+// An interval changes the playing edition, never the user's saved language.
+let temporaryEN = false;
+let ignoreBreak = false;
+let ptPlaylist = null;
+let stopMonitor;
+
+function canSwitch() {
+  const pt = videoSource(S, 'pt', params).wsl;
+  const en = videoSource(S, 'en', params).wsl;
+  return !!(pt && en && pt !== en);
+}
+
+function finishInterval() {
+  stopMonitor?.();
+  stopMonitor = null;
+  if (temporaryEN) {
+    temporaryEN = false;
+    lang = 'pt';
+    ignoreBreak = true;
+  }
+}
+
+function startInterval(automatic) {
+  if (!watching || lang !== 'pt' || !canSwitch()) return;
+  temporaryEN = true;
+  lang = 'en';
+  renderVideo();
+  updateTitle();
+  if (automatic && ptPlaylist) {
+    stopMonitor = monitorPlaylist(ptPlaylist, active => {
+      const video = videoBox.querySelector('video');
+      if (active !== false || !video || video.paused || !$('#goLive').hidden) return;
+      finishInterval();
+      renderVideo();
+      updateTitle();
+    });
+  }
+}
+
+function updateIntervalButton() {
+  const button = $('#interval');
+  button.hidden = !watching || !videoBox.querySelector('video') || (!temporaryEN && (lang !== 'pt' || !canSwitch()));
+  button.textContent = temporaryEN ? 'Voltar ao PT' : 'Pular intervalo';
+  button.title = temporaryEN ? 'Retomar a transmissão em português' : 'Ver a bateria em inglês até voltar ao português';
+}
+
+$('#interval').onclick = () => {
+  if (!temporaryEN) return startInterval(false);
+  finishInterval();
+  renderVideo();
+  updateTitle();
+};
+
+function expandVideo(expanded) {
+  main.classList.toggle('expanded', expanded);
+  $('#expand path').setAttribute('d', expanded ? 'M9 4v5H3m18 0h-6V4m0 16v-5h6M3 15h6v5' : 'M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5');
+  const label = expanded ? 'Reduzir vídeo' : 'Ampliar vídeo';
+  $('#expand').title = label;
+  $('#expand').setAttribute('aria-label', label);
+}
+const enterCinema = setupLandscape(main, videoBox, $('#expand'), $('#exitCinema'));
+$('#expand').onclick = () => {
+  if (!enterCinema()) expandVideo(!main.classList.contains('expanded'));
+};
+$('#play').onclick = () => {
+  const video = videoBox.querySelector('video');
+  if (video) {
+    // Retry on the same player, directly inside the user's tap.
+    video.play().catch(() => {});
+    return;
+  }
+  watching = true;
+  ignoreBreak = false;
+  renderVideo();
+};
+$('#scoresOnly').onclick = () => {
+  compact = !compact;
+  remember('scoresOnly', compact);
+  watching = false;
+  finishInterval();
+  expandVideo(false);
+  renderVideo();
+  updateTitle();
+};
+
+function seek(live) {
+  const video = videoBox.querySelector('video');
+  if (!video) return;
+  const target = replayTarget(video, live);
+  if (target == null) return;
+  video.currentTime = target;
+  $('#goLive').hidden = live;
+  video.play().catch(() => {});
+}
+$('#rewind').onclick = () => seek(false);
+$('#goLive').onclick = () => seek(true);
+
+function renderVideo(retry = false) {
+  if (temporaryEN && !canSwitch()) finishInterval();
+  updateIntervalButton();
+  const label = lang === 'pt' ? 'Português' : 'English';
+  document.querySelectorAll('#lang button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.l === lang);
+    b.setAttribute('aria-pressed', String(b.dataset.l === lang));
+  });
+  $('#wslLink').href = wslUrl(lang);
+  $('#wslLink').hidden = !S?.event?.url;
+  $('#playingTitle').hidden = !watching;
+  $('#playingTitle').textContent = S?.event?.name || '';
+  const { wsl, youtube } = videoSource(S, lang, params);
+  const key = [lang, S?.event?.url, wsl ? 'wsl-' + wsl : youtube, watching, compact].join('|');
+  if (!retry && key === videoKey) return;
+  videoKey = key;
+  stopVideo?.();
+  stopVideo = null;
+  videoBox.replaceChildren();
+  $('#replay').hidden = $('#goLive').hidden = true;
+  videoNote.textContent = '';
+  main.classList.toggle('compact', compact);
+  main.classList.toggle('watching', watching);
+  $('#scoresOnly span').textContent = compact ? 'Mostrar vídeo' : watching ? 'Desligar vídeo' : 'Somente placar';
+  $('#scoresOnly').title = compact ? 'Exibir a capa da transmissão' : 'Desligar o vídeo e acompanhar apenas as notas';
+  $('#play').hidden = watching || compact;
+  $('#play').title = wsl || youtube ? 'Assistir à transmissão' : 'Ver opções de transmissão';
+  $('#play').setAttribute('aria-label', $('#play').title);
+  if (!watching) return;
+  if (!wsl) return showAlternative(false);
+
+  const v = document.createElement('video');
+  v.controls = v.playsInline = v.autoplay = true;
+  v.muted = muted;
+  v.volume = volume;
+  v.setAttribute('aria-label', 'WSL · ' + label);
+  v.onvolumechange = () => {
+    if (videoBox.firstChild !== v) return;
+    muted = v.muted;
+    volume = v.volume;
+  };
+  v.addEventListener('playing', () => {
+    if (videoBox.firstChild === v) $('#play').hidden = true;
+  });
+  v.ontimeupdate = () => {
+    if (v !== videoBox.firstChild) return;
+    const canRewind = replayTarget(v) !== null;
+    $('#rewind').disabled = !canRewind;
+    $('#replay').hidden = !canRewind && $('#goLive').hidden;
+  };
+  videoBox.replaceChildren(v);
+  updateIntervalButton();
+  let currentBreak = null;
+  function checkInterval() {
+    if (currentBreak !== true || ignoreBreak || v.paused || v.seeking ||
+        !$('#goLive').hidden || videoBox.firstChild !== v || v.webkitCurrentPlaybackTargetIsWireless) return;
+    startInterval(true);
+  }
+  v.addEventListener('playing', checkInterval);
+  videoNote.textContent = 'Carregando transmissão · ' + label;
+  stopVideo = playWsl(v, wsl, () => {
+    videoNote.textContent = temporaryEN ? 'Intervalo em PT · Assistindo em inglês' : 'WSL · ' + label;
+    updateTitle();
+  }, () => {
+    stopVideo();
+    stopVideo = null;
+    if (temporaryEN) {
+      finishInterval();
+      renderVideo();
+    } else {
+      showAlternative(true);
+    }
+    updateTitle();
+  }, lang === 'pt' ? (active, url) => {
+    ptPlaylist = url;
+    currentBreak = active;
+    if (active !== true) ignoreBreak = false;
+    checkInterval();
+  } : null, () => {
+    const prompt = () => {
+      if (videoBox.firstChild === v && v.paused) $('#play').hidden = false;
+    };
+    if (tvMode && !v.muted) {
+      // A TV opened remotely may have no user gesture to authorize sound.
+      v.muted = true;
+      v.play().catch(prompt);
+    } else prompt();
+  });
+}
+
+function showAlternative(failed) {
+  $('#play').hidden = true;
+  $('#interval').hidden = true;
+  $('#replay').hidden = true;
+  const { youtube, title } = videoSource(S, lang, params);
+  if (youtube) {
+    videoNote.textContent = title || 'WSL no YouTube';
+    videoBox.innerHTML = `<iframe title="WSL no YouTube" src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(youtube)}?autoplay=1&mute=${muted || volume === 0 ? 1 : 0}&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+    return;
+  }
+  if (!S?.event?.url) {
+    videoNote.textContent = 'Aguardando dados do evento…';
+    videoBox.innerHTML = '<div class="watch">Aguardando dados do evento…</div>';
+    return;
+  }
+  const label = lang === 'pt' ? 'em português' : 'em inglês';
+  videoNote.textContent = '';
+  videoBox.innerHTML = `<div class="watch"><div>
+    <h2>${esc(S.event.name)}</h2>
+    <p>${failed ? 'Não foi possível carregar a transmissão' : 'Transmissão indisponível aqui'} ${label}.</p>
+    <div class="btns">
+      ${failed ? '<button class="btn sm" type="button">Tentar novamente</button>' : ''}
+      <a class="btn sm primary" href="${esc(wslUrl(lang))}" target="_blank" rel="noopener">Assistir na WSL ↗</a>
+    </div>
+  </div></div>`;
+  videoBox.querySelector('button')?.addEventListener('click', () => renderVideo(true));
+}
+window.addEventListener('pagehide', () => {
+  finishInterval();
+  stopVideo?.();
+  stopVideo = null;
+  videoBox.replaceChildren();
+  videoKey = '';
+});
+window.addEventListener('pageshow', e => {
+  if (e.persisted) {
+    watching = false;
+    renderVideo();
+  }
+});
+$('#lang').addEventListener('click', (e) => {
+  const l = e.target.dataset?.l;
+  if (!l) return;
+  if (temporaryEN && l === 'en') videoNote.textContent = 'WSL · English';
+  finishInterval();
+  if (l === 'en') ignoreBreak = false;
+  lang = l;
+  remember('lang', l);
+  if (params.has('language')) {
+    params.set('language', l);
+    history.replaceState(null, '', '?' + params + location.hash);
+  }
+  renderVideo();
+  updateTitle();
+});
+
+// ---------- in the water ----------
+function renderLive() {
+  const live = S.live || [];
+  const ev = currentEvent();
+  const rounds = ev?.rounds || [];
+  const recent = rounds.flatMap(r => r.heats).filter(h => h.status === 'over').at(-1);
+  const heats = live.length ? live : recent ? [recent] : [];
+  const active = live.some(h => h.status === 'active');
+  $('#liveTitle').textContent = active || !heats.length ? 'Na água' : S.saved ? 'Bateria salva' :
+    heats[0].status === 'over' ? 'Último resultado' : 'Próxima bateria';
+  $('#liveBadge').innerHTML = active ? '<span class="live-badge">Ao vivo</span>' : chip(HEAT_ST, heats[0]?.status);
+  const expanded = new Set([...document.querySelectorAll('#live details[open]')].map(el => el.dataset.athlete));
+  $('#live').innerHTML = heats.length ? heats.map(h => {
+    const category = S.events.find(e => e.id === h.eventId);
+    const round = category?.rounds.find(r => r.id === h.roundId);
+    const heading = h.name ? heatName(h.name) : [round?.name, h.heatNumber ? 'Bateria ' + h.heatNumber : 'Bateria'].filter(Boolean).join(' · ');
+    const athletes = standings(h.athletes);
+    return `<div class="heat">
+      <div class="heat-title">${category ? esc(eventLabel(category)) + ' · ' : ''}${esc(heading)}</div>
+      ${athletes.map(a => {
+        const key = h.id + '-' + (a.id || a.name);
+        const scored = a.waves.filter(w => w.score != null);
+        const showWaves = scored.length && (h.status === 'active' || !h.eventId || (tvMode && live.length));
+        return `<div class="competitor">
+          ${avatar(a)}
+          <div class="profile">
+            <div class="a-name">${esc(athleteName(a.name || a.short))}</div>
+            <div class="a-meta">${flag(a)}${esc(a.country)}</div>
+            ${h.status === 'active' ? situation(a.situation) : ''}
+          </div>
+          <div class="points"><b>${fmt(a.total)}</b><small>${esc(a.counted)}</small></div>
+          ${h.status === 'active' ? pendingHtml(a.waves, S.judges) : ''}
+          ${showWaves ? `<details data-athlete="${esc(key)}" ${expanded.has(key) || tvMode ? 'open' : ''}><summary>${scored.length} onda${scored.length === 1 ? '' : 's'} · Notas dos juízes</summary>${wavesHtml(scored, S.judges, true)}</details>` : ''}
+        </div>`;
+      }).join('')}
+      ${h.eventId ? `<button class="details-btn" data-event="${esc(h.eventId)}" data-heat="${esc(h.id)}">Detalhes da bateria <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>` : ''}
+    </div>`;
+  }).join('') : '<div class="empty"><svg><use href="#wavesIcon"/></svg>Nenhuma bateria na água agora.</div>';
+}
+
+// ---------- heats: tabs, grid and bracket ----------
+function currentEvent() {
+  const evs = S.events || [];
+  return evs.find((e) => e.id === ui.event) || evs.find((e) => e.inWater) || evs.find((e) => (S.live || []).some((h) => h.eventId === e.id)) || evs[0];
+}
+function currentRound(ev) {
+  const rs = ev?.rounds || [];
+  return rs.find((r) => r.id === ui.rounds?.[ev.id]) || rs.find((r) => r.status === 'live')
+    || rs.find((r) => r.heats.some((h) => h.status === 'active')) || rs.find((r) => r.status === 'upcoming') || (S.saved ? rs[0] : rs[rs.length - 1]);
+}
+
+function cardHtml(h) {
+  const over = h.status === 'over';
+  const best = Math.max(...h.athletes.map((a) => a.total ?? -1));
+  const rows = [...h.athletes].sort((x, y) => over ? (y.total ?? -1) - (x.total ?? -1) : 0).map((a) => {
+    const won = over && (a.winner || (a.total === best && best >= 0));
+    return `<div class="card-row ${over ? (won ? 'won' : 'lost') : ''}">
+      ${avatar(a)}<span class="nm">${flag(a)} ${esc(athleteName(a.name || a.short))}</span><span class="sc">${a.total == null ? '' : fmt(a.total)}</span>
+    </div>`;
+  }).join('');
+  const label = h.heatNumber ? `Bateria ${h.heatNumber}` : heatName(h.name);
+  return `<button class="card ${h.status === 'active' ? 'live' : ''}" data-heat="${esc(h.id)}" data-event="${esc(h.eventId)}">
+    <div class="card-hd"><span>${esc(label)}</span>${chip(HEAT_ST, h.status)}</div>${rows}
+  </button>`;
+}
+
+function bracketHtml(heats) {
+  const cols = new Map();
+  for (const h of heats) {
+    if (!cols.has(h.round)) cols.set(h.round, []);
+    cols.get(h.round).push(h);
+  }
+  const ordered = [...cols.entries()].sort((a, b) => a[0] - b[0]).map(([, hs]) => hs.sort((a, b) => (a.heatNumber ?? 0) - (b.heatNumber ?? 0)));
+  return `<div class="bracket">${ordered.map((hs, ci) => {
+    const last = ci === ordered.length - 1;
+    const pairs = [];
+    if (last) pairs.push(hs);
+    else for (let i = 0; i < hs.length; i += 2) pairs.push(hs.slice(i, i + 2));
+    return `<div class="b-col ${last ? 'final' : ''}">
+      <h3>${esc(roundLabel(hs[0]?.name))}</h3>
+      <div class="b-body">${pairs.map((p) => `<div class="b-pair ${p.length === 2 && !last ? 'two' : ''}">${p.map((h) => `<div class="b-slot">${cardHtml(h)}</div>`).join('')}</div>`).join('')}</div>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderHeats() {
+  renderLive();
+  const ev = currentEvent();
+  if (!ev) {
+    $('#eventTabs').replaceChildren();
+    $('#roundTabs').replaceChildren();
+    $('#updated').textContent = '';
+    $('#roundBody').innerHTML = '<div class="empty">' +
+      (S.error ? 'Baterias indisponíveis. Tentando novamente…' : 'Aguardando baterias da WSL…') + '</div>';
+    return;
+  }
+  $('#eventTabs').innerHTML = S.events.map((e) => {
+    const inWater = e.inWater || (S.live || []).some((h) => h.eventId === e.id && h.status === 'active');
+    return `<button class="tab ${e.id === ev.id ? 'on' : ''}" aria-pressed="${e.id === ev.id}" data-ev="${esc(e.id)}">${esc(eventLabel(e))}${inWater ? '<span class="dot" title="Na água"></span>' : ''}</button>`;
+  }).join('');
+  const round = currentRound(ev);
+  $('#roundTabs').innerHTML = ev.rounds.map((r) =>
+    `<button class="tab ${r.id === round?.id ? 'on' : ''}" aria-pressed="${r.id === round?.id}" data-round="${esc(r.id)}">${esc(({Bracket:'Chaveamento', Quarterfinals:'Quartas', Semifinals:'Semifinais'})[r.name] || r.name)}${r.status === 'live' ? '<span class="dot" title="Ao vivo"></span>' : ''}</button>`).join('');
+  if (!round) { $('#roundBody').innerHTML = '<div class="empty">Sem rodadas.</div>'; return; }
+  const heats = round.heats || [];
+  const isBracket = new Set(heats.map((h) => h.round)).size > 1;
+  $('#roundBody').innerHTML = !heats.length ? '<div class="empty">Carregando baterias…</div>'
+    : isBracket ? bracketHtml(heats) : `<div class="heat-grid">${heats.map(cardHtml).join('')}</div>`;
+  $('#updated').textContent = S.saved ? 'Resultados salvos neste servidor' : S.updatedAt ? 'Atualizado às ' + new Date(S.updatedAt).toLocaleTimeString('pt-BR') : '';
+}
+
+$('#eventTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ev]');
+  if (!b) return;
+  ui.event = b.dataset.ev; saveUi(); renderHeats();
+});
+$('#roundTabs').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-round]');
+  if (!b) return;
+  const ev = currentEvent();
+  ui.rounds = { ...(ui.rounds || {}), [ev.id]: b.dataset.round }; saveUi(); renderHeats();
+});
+
+// ---------- heat details (modal) ----------
+let openHeat = null; // { eventId, id }
+
+async function openHeatDetails(eventId, id, quiet) {
+  if (!quiet) {
+    openHeat = { eventId, id };
+    $('#dlgBody').scrollTop = 0;
+    heatDlg.scrollTop = 0;
+    $('#heatStatus').replaceChildren();
+    const h = findHeat(id);
+    $('#dlgTitle').textContent = h ? heatName(h.name) : 'Bateria';
+    $('#dlgBody').innerHTML = '<div class="spinner"></div><p class="empty" style="padding-top:0">Buscando ondas e notas dos juízes…</p>';
+    if (!heatDlg.open) heatDlg.showModal();
+    if (S.live?.some(h => h.id === id && h.status === 'active')) renderHeatDetails({ meta: [], stats: [] });
+  }
+  try {
+    const r = await fetch(`/api/heat?event=${encodeURIComponent(eventId)}&id=${encodeURIComponent(id)}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.status);
+    if (openHeat?.id !== id) return;
+    openHeat.details = d;
+    renderHeatDetails(d);
+  } catch (e) {
+    if (openHeat?.id === id && !quiet && !S.live?.some(h => h.id === id && h.status === 'active')) $('#dlgBody').innerHTML = `<div class="empty">Não consegui carregar esta bateria (${esc(e.message)}).</div>`;
+  }
+}
+
+function findHeat(id) {
+  const live = S?.live?.find(h => h.id === id);
+  if (live) return live;
+  for (const ev of S?.events || []) for (const r of ev.rounds) for (const h of r.heats) if (h.id === id) return h;
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const META_PT = (m) => m
+  .replace(/^Completed$/i, 'Encerrada').replace(/^Upcoming$/i, 'Próxima').replace(/^Live$|^In the Water$/i, 'Ao vivo')
+  .replace(/(\d+) minute duration/i, '$1 min de duração')
+  .replace(/^(\w+) (\d+), (\d{4})(?: at (.+))?$/, (s, mo, d, y, place) => {
+    const i = MONTHS.indexOf(mo);
+    return i < 0 ? s : `${d} de ${MESES[i]} de ${y}${place ? ' · ' + place : ''}`;
+  });
+const STAT_PT = { 'Total waves': 'Total de ondas', 'Avg. heat score': 'Média da bateria', 'Wave range': 'Tamanho das ondas', 'Wind conditions': 'Vento' };
+const VALUE_PT = { Offshore: 'Terral', Onshore: 'Maral', 'Cross-shore': 'Lateral', Crossshore: 'Lateral', 'Cross-offshore': 'Lateral-terral', 'Cross-onshore': 'Lateral-maral', Calm: 'Sem vento', Light: 'Fraco' };
+
+function summaryHtml(athletes) {
+  const maxN = Math.max(0, ...athletes.flatMap(a => a.waves.map(w => w.n ?? 0)));
+  const numbers = Array.from({ length: maxN }, (_, i) => i + 1);
+  const ranking = `<table class="ranking" aria-label="Classificação da bateria">
+    <thead><tr><th scope="col">Classificação</th><th scope="col" title="Média de todas as ondas avaliadas">Média</th><th scope="col">Total</th></tr></thead>
+    <tbody>${athletes.map(a => `<tr>
+      <th scope="row"><div class="rank-name">
+        <span class="place ${a.place === 1 ? 'leader' : ''}">${a.place ? a.place + 'º' : '–'}</span>
+        ${avatar(a)}
+        <span>${esc(athleteName(a.name || a.short))}</span>
+      </div></th>
+      <td>${fmt(waveAverage(a.waves))}</td><td><b>${fmt(a.total)}</b></td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+  if (!maxN) return ranking;
+  return `${ranking}
+    <div class="wave-heading"><h3>Ondas</h3><span>Contam no total</span></div>
+    <div class="wtable" tabindex="0" role="region" aria-label="Notas por onda">
+      <table>
+        <thead><tr><th scope="col">Atleta</th>${numbers.map(n => `<th scope="col">${n}</th>`).join('')}</tr></thead>
+        <tbody>${athletes.map(a => `<tr>
+          <th scope="row">${esc(athleteName(a.short || a.name))}</th>
+          ${numbers.map(n => {
+            const w = a.waves.find(x => x.n === n);
+            if (!w) return '<td class="e">·</td>';
+            if (w.score == null) return '<td aria-label="Em avaliação">…</td>';
+            return `<td class="${w.counted ? 'c' : ''}">${fmt(w.score)}</td>`;
+          }).join('')}
+        </tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+}
+
+function renderHeatDetails(d) {
+  const active = S?.live?.find(h => h.id === openHeat?.id && h.status === 'active');
+  const h = active || d.heat;
+  const judges = active ? { ...d.judges, ...S.judges } : d.judges;
+  const body = $('#dlgBody');
+  $('#dlgTitle').textContent = heatName(d.name || h?.name);
+  if (!h) { body.innerHTML = '<div class="empty">Sem dados desta bateria.</div>'; return; }
+  $('#heatStatus').innerHTML = h.status === 'active' ? '<span class="live-badge">Ao vivo</span>' : '';
+  const finished = h.status === 'over';
+  const athletes = standings(h.athletes);
+  const hasWaves = athletes.some(a => a.waves.length);
+  const expanded = id => {
+    const current = body.querySelector('#' + id);
+    return (current ? current.open : !window.matchMedia?.('(max-width: 768px), (max-height: 540px)')?.matches) ? 'open' : '';
+  };
+  const left = body.querySelector('.wtable')?.scrollLeft;
+  const y = body.scrollTop;
+  const focused = document.activeElement?.closest('#dlgBody details')?.id;
+  body.innerHTML = `
+    <section class="heat-summary">${summaryHtml(athletes)}
+      ${!hasWaves ? '<div class="empty">Esta bateria ainda não tem ondas.</div>' : ''}
+    </section>
+    ${athletes.map(a => a.waves.some(w => w.score == null)
+      ? `<div class="pending-name">${esc(athleteName(a.name || a.short))}</div>${pendingHtml(a.waves, judges)}` : '').join('')}
+    ${hasWaves ? `<details class="heat-section" id="heatScores" ${expanded('heatScores')}>
+      <summary>Notas dos juízes</summary>
+      <div class="heat">${athletes.map(a => athleteHtml(a, { judges, newestFirst: !finished, finished })).join('')}</div>
+    </details>` : ''}
+    ${d.meta.length || d.stats.length ? `<details class="heat-section" id="heatInfo" ${expanded('heatInfo')}>
+      <summary>Dados da bateria</summary>
+      <div class="meta-row">${d.meta.map(m => `<span class="chip">${esc(META_PT(m))}</span>`).join('')}</div>
+      ${d.stats.length ? `<div class="stats">${d.stats.map(s => `<div class="stat"><b>${esc(VALUE_PT[s.value] || s.value.replace(/'$/, ' pés'))}</b><span>${esc(STAT_PT[s.label] || s.label)}</span></div>`).join('')}</div>` : ''}
+    </details>` : ''}`;
+  const matrix = body.querySelector('.wtable');
+  if (matrix) matrix.scrollLeft = left ?? (active ? matrix.scrollWidth : 0);
+  body.scrollTop = y;
+  if (focused) body.querySelector('#' + focused + ' summary')?.focus({ preventScroll: true });
+}
+
+main.addEventListener('click', (e) => {
+  const c = e.target.closest('[data-heat]');
+  if (c) openHeatDetails(c.dataset.event, c.dataset.heat);
+});
+heatDlg.addEventListener('close', () => { openHeat = null; });
+
+for (const dlg of [heatDlg, tvDlg]) setupSheet(dlg);
+
+// ---------- TV ----------
+if (tvMode) document.body.classList.add('tv');
+else setupTv(() => ({
+  lang, tvUrl: S?.tvUrl || location.origin + '/tv', localTv: S?.localTv,
+  video: videoBox.querySelector('video'),
+  wsl: videoSource(S, lang, params).wsl,
+  title: S?.event?.name || 'Surf ao vivo',
+}));
+
+// ---------- render ----------
+function render() {
+  const name = S.event?.name || 'Surf ao vivo';
+  $('#title').textContent = name;
+  $('#place').hidden = !S.event?.url?.includes('/posts/557335/');
+  renderVideo();
+  updateTitle();
+  renderHeats();
+  if (openHeat && heatDlg.open) {
+    if (S.live?.some(h => h.id === openHeat.id && h.status === 'active')) {
+      renderHeatDetails(openHeat.details || { meta: [], stats: [] });
+    } else if (openHeat.details?.heat?.status === 'active') {
+      openHeatDetails(openHeat.eventId, openHeat.id, true);
+    }
+  }
+}
+
+function toast(w) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.style.borderLeftColor = singlet(w.singlet);
+  el.innerHTML = `${avatar(w)}<div><div class="a-meta">${esc(heatName(w.heat))} · onda ${w.n ?? ''}</div><div>${esc(w.athlete)} <b>${fmt(w.score)}</b></div></div>`;
+  $('#toasts').append(el);
+  setTimeout(() => el.remove(), 6000);
+}
+
+// ---------- realtime connection ----------
+function setConn(cls, text) {
+  $('#conn').className = 'conn ' + cls;
+  $('#connText').textContent = text;
+}
+renderVideo();
+const es = new EventSource('/api/stream');
+const updateNextCall = setupNextCall();
+es.addEventListener('next-call', (event) => updateNextCall(JSON.parse(event.data)));
+es.addEventListener('open', () => setConn('on', 'Conectado'));
+es.addEventListener('error', () => setConn('err', 'Reconectando…'));
+// A second launcher instance can start after the WSL has removed the watch page.
+// Keep using the original scores feed for that same post while it is still running.
+let originalFeed;
+let originalState;
+
+// Patch only the affected vote panel. Keep the video, the open sheet,
+// keyboard focus, and scrolling position untouched as each judge reports.
+function receiveJudges(event) {
+  if (!S || (originalState ? originalFeed : es) !== event.currentTarget) return;
+  const { waveId, judges, updatedAt } = JSON.parse(event.data);
+  if (!/^\d+$/.test(waveId) || !Array.isArray(judges)) return;
+  S.judges[waveId] = judges;
+  S.updatedAt = updatedAt;
+  $('#updated').textContent = 'Atualizado às ' + new Date(updatedAt).toLocaleTimeString('pt-BR');
+  for (const node of document.querySelectorAll(`[data-wave="${waveId}"]`)) {
+    node.innerHTML = node.classList.contains('votes') ? votesHtml(judges) : judgesHtml(judges);
+  }
+}
+es.addEventListener('judges', receiveJudges);
+function displayState(state) {
+  S = state;
+  setConn(S.error ? 'err' : 'on', S.error ? 'WSL indisponível' : 'Conectado');
+  render();
+  freshIds.clear();
+}
+es.addEventListener('state', (e) => {
+  const next = JSON.parse(e.data);
+  if (location.port === '3457' && next.event?.url && (next.saved || (!next.events.length && !next.event.name))) {
+    if (!originalFeed) {
+      const url = new URL('/api/stream', location.origin);
+      url.port = '3456';
+      originalFeed = new EventSource(url);
+      originalFeed.addEventListener('judges', receiveJudges);
+      originalFeed.addEventListener('state', event => {
+        const data = JSON.parse(event.data);
+        if (data.event?.url !== next.event.url || !data.events?.length || data.saved) return;
+        originalState = { ...data, tvUrl: next.tvUrl };
+        displayState(originalState);
+      });
+      originalFeed.onerror = () => {
+        if (originalState) setConn('err', 'Reconectando…');
+      };
+    }
+    if (originalState) return;
+  } else {
+    originalFeed?.close();
+    originalFeed = originalState = null;
+  }
+  displayState(next);
+});
+es.addEventListener('waves', (e) => {
+  JSON.parse(e.data).filter(w => w.score != null).forEach((w) => { freshIds.add(w.id); toast({ ...w, name: w.athlete }); });
+  if (S) renderLive();
+});
+es.addEventListener('status', (e) => {
+  if (JSON.parse(e.data).error) setConn('err', 'WSL indisponível');
+});
+</script>
+</body>
+</html>
