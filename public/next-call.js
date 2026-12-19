@@ -41,19 +41,13 @@ export function setupNextCall() {
   function update(data) {
     // Reject malformed clock data instead of displaying an invented countdown.
     if (!Number.isFinite(Date.parse(data.serverTime))) return;
+    if (value?.checkedAt && !data.checkedAt) return;
     value = data;
     reference = Date.parse(data.serverTime);
     received = performance.now();
     tick();
   }
 
-  fetch('/api/next-call', { cache: 'no-store' }).then(async response => {
-    if (!response.ok) throw new Error();
-    const data = await response.json();
-    if (!value) update(data);
-  }).catch(() => {
-    if (!value) info.textContent = 'Próxima chamada indisponível. Se acabou de atualizar o app, reinicie o servidor.';
-  });
   setInterval(tick, 1000);
   document.addEventListener('visibilitychange', tick);
   return update;

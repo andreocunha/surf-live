@@ -2,48 +2,43 @@
 
 Painel independente para acompanhar surfe ao vivo. Exibe baterias, ondas, notas dos juízes e a transmissão da WSL em português ou inglês. Também funciona no celular e no modo somente placar.
 
-[![Publicar no Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/andreocunha/surf-live)
+## Versão estática para a Vercel
 
-## Rodando
-
-No Mac com as dependências instaladas, dê dois cliques em **Abrir Surf.command**. O atalho abre o Safari com a versão atual na porta 3456 ou usa a 3457 se a antiga estiver em execução. Deixe a janela do servidor aberta enquanto assiste.
-
-Para iniciar pelo terminal, use Node.js 22 ou 24.
+Use Node.js 22 ou 24 para gerar os arquivos. Para testar a versão que vai para a Vercel, execute na pasta do projeto e abra [localhost:3000](http://localhost:3000).
 
 ```bash
 npm ci
-npm start
-# abra http://localhost:3000
+npm run preview
 ```
 
-Execute `npm test` para rodar os testes.
+O comando executa `npm run build` e serve apenas o conteúdo de `dist/`. Use Control + C para encerrar a prévia. O teste automatizado roda com `npm test`.
 
-## Hospedagem
+### Publicação
 
-O servidor Node.js consulta o evento em intervalos regulares, mantém o placar em memória e envia as mudanças por SSE. Use um serviço web com um processo Node.js de longa duração.
+O `vercel.json` define o preset Other, o comando `npm run build`, a pasta `dist` e a rota `/tv`. Para criar uma prévia na Vercel, execute `npx vercel` na raiz do projeto. Para publicar em produção, use `npx vercel --prod`. Se importar pelo painel, envie esta versão ao repositório antes de publicar.
 
-### Render
+A publicação usa arquivos estáticos, sem Vercel Functions, API própria, banco de dados ou proxy. O build e a entrega de arquivos ainda usam recursos da hospedagem. A pasta `public/` sozinha contém o adaptador local. Publique a saída de `npm run build`.
 
-1. Clique em [Publicar no Render](https://render.com/deploy?repo=https://github.com/andreocunha/surf-live) e revise o serviço definido em [render.yaml](render.yaml). O arquivo seleciona o plano gratuito e deixa as atualizações de código manuais.
-2. Para acompanhar outro evento, defina `WSL_URL` com a URL da página de transmissão do evento. O padrão é o post do Pipe Masters. A disponibilidade do placar e do vídeo depende da fonte.
-3. Confirme a publicação e abra o endereço fornecido pelo Render. A rota `/healthz` verifica se o servidor responde, mesmo quando a WSL está indisponível.
+### Dados e limites da versão estática
 
-Para configurar manualmente, crie um [Web Service](https://render.com/docs/web-services) Node.js com `npm ci` para instalar e `npm start` para iniciar. O Render fornece `PORT` e `RENDER_EXTERNAL_URL`. O link e o QR code da TV usam esse endereço. A descoberta automática de TVs Samsung fica disponível apenas ao rodar na rede local.
+- Cada navegador consulta diretamente a WSL. Um Web Worker lê o HTML da competição a cada quatro segundos durante a bateria e a cada 30 segundos na espera, após a resposta anterior. Ele consulta a próxima chamada a cada 30 segundos e as notas incompletas a cada segundo, quando a WSL informa o identificador da onda. Não há compartilhamento de consultas entre espectadores.
+- A leitura pausa quando a aba fica oculta e o vídeo está parado. Os dados de rodadas extras são carregados ao selecionar a categoria ou a rodada. O navegador calcula os segundos restantes no relógio.
+- A página pública traz as ondas da bateria na água. O navegador guarda as notas vistas no próprio aparelho. Para baterias encerradas, o histórico pode ser parcial, pois o pedido de detalhes do servidor usa cabeçalhos que a WSL não permite no navegador de outro site. O resultado oficial continua na tabela quando disponível.
+- O sinal HLS, AirPlay, Cast, o QR code e o modo TV funcionam no navegador, conforme a disponibilidade do aparelho e do sinal. O QR code é gerado localmente. A descoberta de TVs Samsung por SSDP e a pesquisa automática nos canais do YouTube ficam na versão com servidor.
+- Para mudar de evento, defina `WSL_URL` antes do build. Para usar um vídeo específico do YouTube, defina `YT_PT` ou `YT_EN` com o ID de 11 caracteres. Essas configurações ficam públicas. A disponibilidade depende das páginas, do vídeo e das permissões de leitura entre sites da WSL.
 
-No [plano gratuito](https://render.com/docs/free), o serviço pode entrar em repouso após 15 minutos sem tráfego de entrada. O disco é temporário. O cache de notas pode ser perdido em repouso, reinícios ou novas publicações. O servidor recria o cache conforme consulta as baterias disponíveis. Para manter a coleta contínua mesmo sem visitantes, escolha uma instância que permaneça ativa.
+## Versão local com servidor Node
 
-### Vercel
+Para usar a descoberta de TVs Samsung e os detalhes adicionais das baterias, execute `npm start` e abra [localhost:3000](http://localhost:3000). No Mac, **Abrir Surf.command** abre o Safari na porta 3456 ou 3457. Mantenha a janela do servidor aberta enquanto assiste.
 
-Para usar a Vercel com a arquitetura atual, mantenha o servidor em um serviço separado e adapte as chamadas do frontend para esse endereço. As [Vercel Functions têm duração limitada](https://vercel.com/docs/functions/configuring-functions/duration), o que interromperia o processo contínuo de atualização do placar.
-
-## Como funciona
+### Como funciona o servidor local
 
 ```
-WSL (JSON da página do evento) ──a cada 15s──▶ server.js ──SSE──▶ navegadores
+WSL (JSON da página do evento) ──a cada 15s──▶ app.js ──SSE──▶ navegadores
   · masculino e feminino (statEventId), rodadas e baterias
   · bateria na água, com todas as ondas
 WSL /wave-judges-scores?waveId=…     ──▶ notas de cada juiz (com bandeira)
-WSL "View details" da bateria         ──▶ sob demanda, ao clicar numa bateria
+WSL "View details" da bateria         ──▶ a cada 3 s na bateria ativa e ao abrir detalhes
 WSL página do evento (PT e EN)       ──a cada 5 min──▶ IDs dos vídeos ao vivo
 WSL /v1/video/publishpoint           ──no navegador──▶ playlist HLS do idioma selecionado
 YouTube /channel/<id>/live            ──a cada 2 min──▶ live atual do canal
@@ -51,28 +46,28 @@ YouTube /channel/<id>/live            ──a cada 2 min──▶ live atual do 
 
 - As requisições AJAX da WSL só devolvem JSON com o parâmetro `pbv` (versão do site) e o cabeçalho `Ajax-Request: <requestName>`. O servidor pega o `pbv` da página e o renova sozinho quando o site é atualizado.
 - Rodadas em andamento são atualizadas a cada ciclo; próximas, a cada minuto; encerradas, a cada 10 minutos.
-- Os detalhes das baterias encerradas (ondas e juízes) ficam salvos em `data/cache.json` e não são buscados de novo.
+- No servidor local, os detalhes das baterias encerradas (ondas e juízes) ficam salvos em `data/cache.json` e não são buscados de novo.
 - `lib/parse.js`: lê o HTML/JSON da WSL (`.hot-heat`, rodadas, abas, juízes, fotos).
 - `public/index.html`: vídeo, bateria na água, abas Masculino/Feminino, rodadas, chaveamento em árvore e o detalhe de cada bateria.
 
-## Configuração (variáveis de ambiente)
+### Configuração do servidor local
 
 | Variável | Padrão | O que faz |
 |---|---|---|
 | `WSL_URL` | post do Pipe Masters | URL da página "Watch" do evento em worldsurfleague.com |
-| `POLL_MS` | `15000` | Intervalo do polling (mínimo 10000; a WSL faz cache de 20 s) |
+| `POLL_MS` | `15000` | Intervalo entre consultas gerais ao evento (mínimo 10000 ms) |
 | `YT_PT` | canal WSL Brasil | ID do canal (`UC…`) ou do vídeo no YouTube para PT |
 | `YT_EN` | canal World Surf League | ID do canal (`UC…`) ou do vídeo no YouTube para EN |
 | `PORT` | `3000` | Porta HTTP |
-| `PUBLIC_URL` | `RENDER_EXTERNAL_URL` ou IP da rede local | Endereço completo do site, incluindo o protocolo, usado no link e no QR code da TV |
+| `PUBLIC_URL` | IP da rede local | Endereço completo do site, incluindo o protocolo, usado no link e no QR code da TV |
 
 Um ID de vídeo em `YT_PT`, `YT_EN`, `?yt_pt=ID_DO_VIDEO` ou `?yt_en=ID_DO_VIDEO` força o YouTube para aquele idioma.
 
 ## Baterias e notas
 
 - No celular, os detalhes de uma bateria e as opções de TV abrem em um painel inferior. Arraste pelo cabeçalho para fechar ou use o botão de fechar.
-- O topo dos detalhes traz a colocação publicada pela WSL, a média das ondas que já receberam nota e o total oficial. Zeros entram na média. As notas que contam para o total ficam destacadas na tabela. Deslize a tabela para ver mais ondas e toque nas seções abaixo para abrir as notas de cada juiz ou as condições do mar.
-- Assim que uma onda pendente aparecer no placar da WSL, o app exibe a avaliação junto ao atleta. Com o identificador da onda e o painel conectado, o servidor consulta os votos pendentes a cada três segundos, além da atualização normal do placar. Cada nova parcial chega pelo evento `judges`. As parciais não alteram a classificação. Se a WSL só liberar as notas individuais junto com a média, os espaços ficam em espera até lá.
+- O topo dos detalhes traz a colocação publicada pela WSL, as notas das ondas que contam no placar e o total oficial. Zeros entram na média. As notas que contam para o total ficam destacadas na tabela. Deslize a tabela para ver mais ondas e toque nas seções abaixo para abrir as notas de cada juiz ou as condições do mar.
+- Assim que uma onda pendente aparecer no placar da WSL, o app exibe a avaliação junto ao atleta. Com o identificador da onda e o painel conectado, o servidor consulta os votos ainda incompletos a cada segundo e os detalhes da bateria ativa a cada três segundos, além da atualização normal das rodadas. Cada nova parcial chega pelo evento `judges` e destaca somente o juiz que mudou. As consultas pedem uma resposta atualizada para evitar o cache da página de notas. Quando chega a quinta nota, o painel risca a maior e a menor e fica visível por mais seis segundos em “Na água”. Depois, as notas continuam disponíveis no histórico da onda assim que a média é oficializada. Respostas atrasadas que voltam uma onda publicada para pendente preservam a nota já confirmada. Correções numéricas oficiais continuam sendo aceitas. As parciais não alteram a classificação. Se a WSL só liberar as notas individuais junto com a média, os espaços ficam em espera até lá.
 - Reinicie o servidor para ativar as atualizações parciais depois de atualizar o código.
 
 ## Vídeo e placar
@@ -84,8 +79,8 @@ Um ID de vídeo em `YT_PT`, `YT_EN`, `?yt_pt=ID_DO_VIDEO` ou `?yt_en=ID_DO_VIDEO
 - O botão **15 s** volta até 15 segundos dentro do intervalo que a transmissão da WSL disponibiliza. **Voltar ao vivo** retorna ao trecho mais recente. O app não grava a transmissão para fazer isso.
 - O hls.js desativa intervalos externos do tipo *interstitial*, solicita os segmentos com `no-store` via Fetch e mantém uma janela de reprodução curta. O alvo é preservar cerca de 24 segundos anteriores, com 12 a 24 segundos à frente dependendo da qualidade e da duração dos segmentos. Esses parâmetros não limitam toda a memória do navegador. O tempo exibido no controle do vídeo não indica o volume de dados armazenado. O app não salva o vídeo em armazenamento persistente. O HLS nativo, usado para manter o AirPlay, e o player do YouTube controlam o próprio cache e os anúncios. A imagem de um comercial incorporado pela emissora não pode ser separada do sinal pelo player. Quando a WSL fornece os dois sinais, o app tenta trocar de PT para EN nos intervalos identificados por CUE-OUT ou SCTE35-OUT na playlist. Aguarda CUE-IN ou SCTE35-IN e três trechos após o intervalo para voltar. Durante essa troca, apenas a playlist de texto do sinal brasileiro é consultada a cada quatro segundos. O HLS nativo também precisa consultar essa playlist em português para a detecção.
 - Se a produção inserir propaganda sem marcação, use **Pular intervalo** para assistir temporariamente em inglês e **Voltar ao PT** para retornar. Para manter o inglês, selecione **EN**. A troca pode levar alguns segundos e depende de a edição em inglês continuar mostrando a bateria. A troca automática não se aplica ao YouTube nem ao AirPlay em uso.
-- O servidor identifica os players ao vivo do post configurado e envia os IDs em `wslVideo` pelo SSE. O navegador consulta a API da WSL e reproduz o vídeo direto da fonte com HLS nativo ou hls.js 1.6.13 via jsDelivr. Atualizações das notas preservam o player.
-- Se a transmissão estiver indisponível, o app procura uma live do evento no canal correspondente do YouTube e oferece o link da WSL no idioma selecionado.
+- Na versão local com servidor, os IDs dos players do post chegam em `wslVideo` pelo SSE. O navegador consulta a API da WSL e reproduz o vídeo direto da fonte com HLS nativo ou hls.js 1.6.13 via jsDelivr. Atualizações das notas preservam o player.
+- Na versão com servidor, se a transmissão estiver indisponível, o app procura uma live do evento no canal correspondente do YouTube e oferece o link da WSL no idioma selecionado.
 - Rode `node --test` para testar a seleção dos vídeos, a resolução das playlists e o cancelamento da transmissão anterior.
 
 ## Próxima chamada
@@ -108,7 +103,7 @@ Se a TV não aparecer, atualize a lista. Se a rede bloquear a descoberta ou a TV
 
 A descoberta funciona no servidor local, pelo endereço IP local ou localhost. Use o app apenas em uma rede confiável. A página `/tv` pode ser aberta diretamente com `?language=pt` ou `?language=en`.
 
-## Usando no seu app
+## API da versão local com servidor
 
 - `GET /api/state`: estado atual em JSON (eventos → rodadas → baterias, bateria na água, juízes).
 - `GET /api/heat?event=<statEventId>&id=<heatId>`: detalhes de uma bateria (todas as ondas, notas dos juízes, condições do mar).

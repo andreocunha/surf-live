@@ -9,11 +9,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node frontend/build.js",
+    "preview": "npm run build && node frontend/preview.js"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
     "qrcode": "^1.5.4",
     "undici": "^7.30.5"
+  },
+  "devDependencies": {
+    "esbuild-wasm": "0.25.12"
   }
 }

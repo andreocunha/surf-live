@@ -149,7 +149,9 @@
 <div id="toasts"></div>
 
 <script type="module">
-import { standings, waveAverage } from './standings.js';
+import { connect, getHeat, localTv, selectRound } from './feed.js';
+import { createEvaluationTracker, discardedVotes, voteStatus } from './judge-panel.js';
+import { standings, countedScores } from './standings.js';
 import { setupLandscape, setupSheet } from './mobile.js';
 import { setupNextCall } from './next-call.js';
 import { setupTv } from './tv.js';
@@ -233,40 +235,41 @@ function avatar(a) {
 }
 const flag = (a) => (a.flag ? `<img class="flag" onerror="this.hidden=true" src="${esc(a.flag)}" alt="">` : '');
 
-// A pending wave never changes the athlete total or drops any votes.
-function votesHtml(judges = []) {
+const evaluations = createEvaluationTracker(id => {
+  for (const node of document.querySelectorAll('#live .votes')) {
+    if (node.dataset.wave === String(id)) node.closest('.pending-wave').remove();
+  }
+});
+function votesHtml(judges = [], officialScore = null) {
   const size = Math.max(5, judges.length);
-  const count = judges.filter(j => Number.isFinite(j.score)).length;
-  const status = count === size ? 'Aguardando média' : `Em avaliação · ${count}/${size}`;
+  const status = voteStatus(judges, officialScore);
+  const dropped = discardedVotes(judges);
   return `<span class="vote-status">${status}</span>
     <span class="vote-grid">${Array.from({ length: size }, (_, i) => {
       const judge = judges[i];
       const value = Number.isFinite(judge?.score) ? judge.score.toFixed(1) : null;
-      const label = 'Juiz ' + (i + 1) + (judge?.country ? ' · ' + judge.country : '');
-      return `<span class="vote ${value ? 'received' : ''}" title="${esc(label)}" aria-label="${esc(label)}, ${value || 'aguardando'}">
+      const drop = dropped.includes(i);
+      const label = 'Juiz ' + (i + 1) + (judge?.country ? ' · ' + judge.country : '') + (drop ? ' · Nota descartada' : '');
+      return `<span class="vote ${value ? 'received' : ''}${drop ? ' drop' : ''}" title="${esc(label)}" aria-label="${esc(label)}, ${value || 'aguardando'}">
         <small>${judge?.flag ? flag(judge) : ''}J${i + 1}</small><b>${value || '–'}</b>
       </span>`;
     }).join('')}</span>`;
 }
 
 function pendingHtml(waves, judges) {
-  return waves.filter(w => w.score == null).map(w => `
+  return waves.map(w => `
     <div class="pending-wave" role="status" aria-atomic="true">
       <strong>Onda ${w.n ?? ''}</strong>
-      <div class="votes" data-wave="${esc(w.id)}">${votesHtml(judges?.[w.id])}</div>
+      <div class="votes" data-wave="${esc(w.id)}" data-score="${w.score ?? ''}">${votesHtml(judges?.[w.id], w.score)}</div>
     </div>`).join('');
 }
 
 // With 5 judges, the WSL discards the highest and the lowest score.
 function judgesHtml(js) {
   if (!js?.length) return '<span class="wait">notas dos juízes…</span>';
-  let hi = -1, lo = -1;
-  if (js.length >= 5 && js.every(j => Number.isFinite(j.score))) {
-    hi = js.reduce((m, j, i) => (j.score > js[m].score ? i : m), 0);
-    lo = js.reduce((m, j, i) => (j.score < js[m].score && i !== hi ? i : m), hi === 0 ? 1 : 0);
-  }
+  const dropped = discardedVotes(js);
   return js.map((j, i) =>
-    `<span class="judge ${i === hi || i === lo ? 'drop' : ''}" title="Juiz ${i + 1}${j.country ? ' · ' + esc(j.country) : ''}">${j.flag ? `<img onerror="this.hidden=true" src="${esc(j.flag)}" alt="${esc(j.country || '')}">` : ''}${j.score?.toFixed(1) ?? '–'}</span>`
+    `<span class="judge ${dropped.includes(i) ? 'drop' : ''}" title="Juiz ${i + 1}${j.country ? ' · ' + esc(j.country) : ''}">${j.flag ? `<img onerror="this.hidden=true" src="${esc(j.flag)}" alt="${esc(j.country || '')}">` : ''}${j.score?.toFixed(1) ?? '–'}</span>`
   ).join('');
 }
 
@@ -593,7 +596,7 @@ function renderLive() {
             ${h.status === 'active' ? situation(a.situation) : ''}
           </div>
           <div class="points"><b>${fmt(a.total)}</b><small>${esc(a.counted)}</small></div>
-          ${h.status === 'active' ? pendingHtml(a.waves, S.judges) : ''}
+          ${h.status === 'active' ? pendingHtml(a.waves.filter(evaluations.visible), S.judges) : ''}
           ${showWaves ? `<details data-athlete="${esc(key)}" ${expanded.has(key) || tvMode ? 'open' : ''}><summary>${scored.length} onda${scored.length === 1 ? '' : 's'} · Notas dos juízes</summary>${wavesHtml(scored, S.judges, true)}</details>` : ''}
         </div>`;
       }).join('')}
@@ -663,9 +666,10 @@ function renderHeats() {
     return `<button class="tab ${e.id === ev.id ? 'on' : ''}" aria-pressed="${e.id === ev.id}" data-ev="${esc(e.id)}">${esc(eventLabel(e))}${inWater ? '<span class="dot" title="Na água"></span>' : ''}</button>`;
   }).join('');
   const round = currentRound(ev);
+  selectRound(ev.id, round?.id);
   $('#roundTabs').innerHTML = ev.rounds.map((r) =>
     `<button class="tab ${r.id === round?.id ? 'on' : ''}" aria-pressed="${r.id === round?.id}" data-round="${esc(r.id)}">${esc(({Bracket:'Chaveamento', Quarterfinals:'Quartas', Semifinals:'Semifinais'})[r.name] || r.name)}${r.status === 'live' ? '<span class="dot" title="Ao vivo"></span>' : ''}</button>`).join('');
-  if (!round) { $('#roundBody').innerHTML = '<div class="empty">Sem rodadas.</div>'; return; }
+  if (!round) { $('#roundBody').innerHTML = '<div class="empty">Carregando rodadas…</div>'; return; }
   const heats = round.heats || [];
   const isBracket = new Set(heats.map((h) => h.round)).size > 1;
   $('#roundBody').innerHTML = !heats.length ? '<div class="empty">Carregando baterias…</div>'
@@ -701,9 +705,7 @@ async function openHeatDetails(eventId, id, quiet) {
     if (S.live?.some(h => h.id === id && h.status === 'active')) renderHeatDetails({ meta: [], stats: [] });
   }
   try {
-    const r = await fetch(`/api/heat?event=${encodeURIComponent(eventId)}&id=${encodeURIComponent(id)}`);
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || r.status);
+    const d = await getHeat(eventId, id);
     if (openHeat?.id !== id) return;
     openHeat.details = d;
     renderHeatDetails(d);
@@ -734,14 +736,14 @@ function summaryHtml(athletes) {
   const maxN = Math.max(0, ...athletes.flatMap(a => a.waves.map(w => w.n ?? 0)));
   const numbers = Array.from({ length: maxN }, (_, i) => i + 1);
   const ranking = `<table class="ranking" aria-label="Classificação da bateria">
-    <thead><tr><th scope="col">Classificação</th><th scope="col" title="Média de todas as ondas avaliadas">Média</th><th scope="col">Total</th></tr></thead>
+    <thead><tr><th scope="col">Classificação</th><th scope="col" title="Ondas que contam no total">Notas</th><th scope="col">Total</th></tr></thead>
     <tbody>${athletes.map(a => `<tr>
       <th scope="row"><div class="rank-name">
         <span class="place ${a.place === 1 ? 'leader' : ''}">${a.place ? a.place + 'º' : '–'}</span>
         ${avatar(a)}
         <span>${esc(athleteName(a.name || a.short))}</span>
       </div></th>
-      <td>${fmt(waveAverage(a.waves))}</td><td><b>${fmt(a.total)}</b></td>
+      <td>${esc(countedScores(a))}</td><td><b>${fmt(a.total)}</b></td>
     </tr>`).join('')}</tbody>
   </table>`;
   if (!maxN) return ranking;
@@ -783,10 +785,10 @@ function renderHeatDetails(d) {
   const focused = document.activeElement?.closest('#dlgBody details')?.id;
   body.innerHTML = `
     <section class="heat-summary">${summaryHtml(athletes)}
-      ${!hasWaves ? '<div class="empty">Esta bateria ainda não tem ondas.</div>' : ''}
+      ${!hasWaves ? `<div class="empty">${d.partial ? 'O histórico de ondas desta bateria não está disponível neste navegador.' : 'Esta bateria ainda não tem ondas.'}</div>` : ''}
     </section>
     ${athletes.map(a => a.waves.some(w => w.score == null)
-      ? `<div class="pending-name">${esc(athleteName(a.name || a.short))}</div>${pendingHtml(a.waves, judges)}` : '').join('')}
+      ? `<div class="pending-name">${esc(athleteName(a.name || a.short))}</div>${pendingHtml(a.waves.filter(w => w.score == null), judges)}` : '').join('')}
     ${hasWaves ? `<details class="heat-section" id="heatScores" ${expanded('heatScores')}>
       <summary>Notas dos juízes</summary>
       <div class="heat">${athletes.map(a => athleteHtml(a, { judges, newestFirst: !finished, finished })).join('')}</div>
@@ -813,7 +815,7 @@ for (const dlg of [heatDlg, tvDlg]) setupSheet(dlg);
 // ---------- TV ----------
 if (tvMode) document.body.classList.add('tv');
 else setupTv(() => ({
-  lang, tvUrl: S?.tvUrl || location.origin + '/tv', localTv: S?.localTv,
+  lang, tvUrl: S?.tvUrl || location.origin + '/tv', localTv: S?.localTv ?? localTv,
   video: videoBox.querySelector('video'),
   wsl: videoSource(S, lang, params).wsl,
   title: S?.event?.name || 'Surf ao vivo',
@@ -851,67 +853,51 @@ function setConn(cls, text) {
   $('#connText').textContent = text;
 }
 renderVideo();
-const es = new EventSource('/api/stream');
-const updateNextCall = setupNextCall();
-es.addEventListener('next-call', (event) => updateNextCall(JSON.parse(event.data)));
-es.addEventListener('open', () => setConn('on', 'Conectado'));
-es.addEventListener('error', () => setConn('err', 'Reconectando…'));
-// A second launcher instance can start after the WSL has removed the watch page.
-// Keep using the original scores feed for that same post while it is still running.
-let originalFeed;
-let originalState;
-
 // Patch only the affected vote panel. Keep the video, the open sheet,
 // keyboard focus, and scrolling position untouched as each judge reports.
-function receiveJudges(event) {
-  if (!S || (originalState ? originalFeed : es) !== event.currentTarget) return;
-  const { waveId, judges, updatedAt } = JSON.parse(event.data);
+function receiveJudges({ waveId, judges, updatedAt }) {
+  if (!S) return;
   if (!/^\d+$/.test(waveId) || !Array.isArray(judges)) return;
   S.judges[waveId] = judges;
+  evaluations.votes(waveId, judges);
   S.updatedAt = updatedAt;
   $('#updated').textContent = 'Atualizado às ' + new Date(updatedAt).toLocaleTimeString('pt-BR');
   for (const node of document.querySelectorAll(`[data-wave="${waveId}"]`)) {
-    node.innerHTML = node.classList.contains('votes') ? votesHtml(judges) : judgesHtml(judges);
+    if (node.classList.contains('votes')) {
+      const score = node.dataset.score === '' ? null : Number(node.dataset.score);
+      const before = [...node.querySelectorAll('.vote b')].map(el => el.textContent);
+      node.innerHTML = votesHtml(judges, score);
+      [...node.querySelectorAll('.vote')].forEach((cell, i) => {
+        const value = cell.querySelector('b').textContent;
+        if (value !== '–' && value !== before[i]) cell.classList.add('vote-new');
+      });
+    } else node.innerHTML = judgesHtml(judges);
   }
 }
-es.addEventListener('judges', receiveJudges);
 function displayState(state) {
   S = state;
+  evaluations.update(S.live, S.judges);
   setConn(S.error ? 'err' : 'on', S.error ? 'WSL indisponível' : 'Conectado');
   render();
   freshIds.clear();
 }
-es.addEventListener('state', (e) => {
-  const next = JSON.parse(e.data);
-  if (location.port === '3457' && next.event?.url && (next.saved || (!next.events.length && !next.event.name))) {
-    if (!originalFeed) {
-      const url = new URL('/api/stream', location.origin);
-      url.port = '3456';
-      originalFeed = new EventSource(url);
-      originalFeed.addEventListener('judges', receiveJudges);
-      originalFeed.addEventListener('state', event => {
-        const data = JSON.parse(event.data);
-        if (data.event?.url !== next.event.url || !data.events?.length || data.saved) return;
-        originalState = { ...data, tvUrl: next.tvUrl };
-        displayState(originalState);
-      });
-      originalFeed.onerror = () => {
-        if (originalState) setConn('err', 'Reconectando…');
-      };
+connect({
+  state: displayState,
+  judges: receiveJudges,
+  nextCall: setupNextCall(),
+  open: () => setConn('on', 'Conectado'),
+  roundError({eventId, roundId}) {
+    const ev = currentEvent();
+    const round = ev && currentRound(ev);
+    if (ev?.id === eventId && (!roundId || roundId === round?.id) && !round?.heats.length) {
+      $('#roundBody').innerHTML = '<div class="empty">Rodada indisponível. Tentando novamente…</div>';
     }
-    if (originalState) return;
-  } else {
-    originalFeed?.close();
-    originalFeed = originalState = null;
-  }
-  displayState(next);
-});
-es.addEventListener('waves', (e) => {
-  JSON.parse(e.data).filter(w => w.score != null).forEach((w) => { freshIds.add(w.id); toast({ ...w, name: w.athlete }); });
-  if (S) renderLive();
-});
-es.addEventListener('status', (e) => {
-  if (JSON.parse(e.data).error) setConn('err', 'WSL indisponível');
+  },
+  error: () => setConn('err', 'Reconectando…'),
+  waves(waves) {
+    waves.filter(w => w.score != null).forEach(w => { freshIds.add(w.id); toast({ ...w, name: w.athlete }); });
+    if (S) renderLive();
+  },
 });
 </script>
 </body>

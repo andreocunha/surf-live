@@ -6,7 +6,7 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 # Prefer the usual port, without interrupting an older instance already in use.
 for port in 3456 3457; do
   url="http://localhost:$port"
-  if curl -fsS --max-time 2 "$url/api/state" 2>/dev/null | grep -q '"wslVideo":'; then
+  if curl -fsS --max-time 2 "$url/healthz" 2>/dev/null | grep -q '"surfLive":true'; then
     open -a Safari "$url" || open "$url"
     exit 0
   fi
@@ -14,7 +14,7 @@ for port in 3456 3457; do
     export PORT="$port"
     (
       for attempt in {1..30}; do
-        if curl -fsS --max-time 1 "$url/api/state" 2>/dev/null | grep -q '"wslVideo":'; then
+        if curl -fsS --max-time 1 "$url/healthz" 2>/dev/null | grep -q '"surfLive":true'; then
           open -a Safari "$url" || open "$url"
           exit 0
         fi

@@ -1,10 +1,10 @@
-// Include every published wave, including zeros. Don't estimate the official
-// total from this average or use it to break a tie in the WSL standings.
-export function waveAverage(waves) {
-  const scored = waves.filter(w => Number.isFinite(w.score));
-  if (!scored.length) return null;
-  const cents = scored.reduce((sum, w) => sum + Math.round(w.score * 100), 0);
-  return Math.round(cents / scored.length) / 100;
+// Prefer the published pair, including any adjustments made by the judges.
+export function countedScores(athlete) {
+  const published = athlete.counted?.trim();
+  if (published && /\d/.test(published)) return published;
+  const scores = athlete.waves.filter(w => w.counted && Number.isFinite(w.score))
+    .map(w => w.score).sort((a, b) => b - a);
+  return scores.slice(0, 2).map(n => n.toFixed(2)).join(' + ') || '–';
 }
 
 export function standings(athletes) {

@@ -67,7 +67,8 @@ dialog .close { background: none; border: 0; color: var(--muted); font-size: 22p
 .ranking th:first-child { text-align: left; padding-left: 0; }
 .ranking tbody th { font-weight: 600; }
 .ranking tbody td, .ranking tbody th { border-top: 1px solid var(--line); }
-.ranking tbody td { width: 13%; }
+.ranking tbody td { width: 13%; white-space: nowrap; }
+.rank-name > span:last-child { overflow-wrap: anywhere; }
 .ranking b { font-size: 19px; line-height: 1; letter-spacing: -.5px; }
 .rank-name { display: flex; align-items: center; gap: 9px; }
 .rank-name .av { width: 34px; height: 34px; }

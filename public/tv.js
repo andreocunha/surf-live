@@ -1,3 +1,4 @@
+import { tvApi as api, qrImage } from './feed.js';
 import { streamUrl } from './video.js';
 
 const $ = selector => document.querySelector(selector);
@@ -34,30 +35,6 @@ function googleCast() {
     setTimeout(() => resolve(null), 6000);
   });
   return castSetup;
-}
-
-async function api(path, signal) {
-  const res = await fetch('/api/tvs' + path, { method: 'POST', signal, headers: { 'X-Surf-TV': '1' } });
-  if (res.status === 404) {
-    // An older server can still be streaming the scores on the original port.
-    if (!path && location.port === '3456') {
-      const updated = new URL(location.href);
-      updated.port = '3457';
-      updated.hash = 'ver-na-tv';
-      const state = await fetch(new URL('/api/state', updated), {
-        signal: AbortSignal.timeout(1800), credentials: 'omit', redirect: 'error',
-      }).then(r => r.ok && r.json()).catch(() => null);
-      if (state?.wslVideo && !signal.aborted) {
-        location.replace(updated);
-        return [];
-      }
-    }
-    throw new Error('Esta aba usa a versão antiga. No Mac, abra “Abrir Surf.command” na pasta do projeto e use a nova aba.');
-  }
-  if (res.status === 403) throw new Error('Abra o app pela rede local para buscar TVs Samsung.');
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'Não foi possível conectar à TV.');
-  return data;
 }
 
 export function setupTv(current) {
@@ -251,12 +228,12 @@ export function setupTv(current) {
     history.replaceState(null, '', location.pathname + location.search);
     if (typeof HTMLVideoElement.prototype.webkitShowPlaybackTargetPicker !== 'function') showOptions();
   }
-  help.ontoggle = () => {
+  help.ontoggle = async () => {
     if (!help.open) return;
     const { tvUrl, lang } = current();
     const url = new URL(tvUrl);
     url.searchParams.set('language', lang);
     $('#tvUrl').href = $('#tvUrl').textContent = url.href;
-    $('#tvQr').src = '/api/tv-qr.svg?language=' + lang;
+    $('#tvQr').src = await qrImage(url.href, lang);
   };
 }

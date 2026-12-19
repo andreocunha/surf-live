@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { completePanel, createJudgeReader, trackWaves, acceptVotes } from '../lib/judges.js';
 import { parseCurrentHeats, parseJudges } from '../lib/parse.js';
-import { waveAverage, standings } from '../public/standings.js';
+import { countedScores, standings } from '../public/standings.js';
+
+import { createEvaluationTracker, discardedVotes, voteStatus } from '../public/judge-panel.js';
 
 const panel = values => parseJudges({ content: values.map(value =>
   `<div class="judge-score"><span class="judge-score-point">${value ?? '–'}</span></div>`).join('') });
@@ -63,11 +65,12 @@ test('descarta respostas atrasadas e limita o estado às baterias na água', () 
   assert.deepEqual(next.judges, {});
 });
 
-test('a média inclui zeros, ignora ondas pendentes e mantém a ordem oficial', () => {
-  const waves = [0.27, 1.43, 7.83, 1.33, 1.77, null].map(score => ({score}));
-  assert.equal(waveAverage(waves), 2.53);
-  assert.equal(waveAverage([{score:0}, {score:1.25}]), 0.63);
-  assert.equal(waveAverage([{score:null}]), null);
+test('mostra a dupla que conta no total e mantém a classificação oficial', () => {
+  const waves = [1.3, 1.7, 4, 2.5, null].map((score, i) => ({score, counted: i >= 2}));
+  assert.equal(countedScores({waves}), '4.00 + 2.50');
+  assert.equal(countedScores({waves: [], counted: '8.00 + 1.93'}), '8.00 + 1.93');
+  assert.equal(countedScores({waves: [{score: 0, counted: true}]}), '0.00');
+  assert.equal(countedScores({waves: []}), '–');
   const athletes = [{place:2, total:9.60}, {place:1, total:9.60}];
   assert.equal(standings(athletes)[0].place, 1);
   assert.equal(athletes[0].place, 2);
@@ -85,4 +88,76 @@ test('recupera o identificador pendente da mesma bateria, atleta e número de on
   assert.equal(wave.id, null);
   fillWaveIds(heat, {...details, id:'23'});
   assert.equal(wave.id, '72');
+});
+
+test('uma resposta atrasada não reabre a avaliação nem reduz o total já publicado', async () => {
+  const { retainPublishedScores } = await import('../lib/judges.js');
+  const previous = {id:'22', athletes:[{id:'leo', total:8, counted:'8.00', place:1, situation:'Win By 1.50',
+    waves:[{id:'2012953', n:1, score:8, counted:true}]}]};
+  const pending = {id:'22', athletes:[{id:'leo', total:null, place:2, counted:'', waves:[{id:null,n:1,score:null}]}]};
+  retainPublishedScores(pending, previous);
+  assert.equal(pending.athletes[0].total, 8);
+  assert.equal(pending.athletes[0].waves[0].score, 8);
+  assert.equal(pending.athletes[0].waves[0].id, '2012953');
+  const missing = {id:'22',athletes:[{id:'leo',waves:[]}]};
+  retainPublishedScores(missing, previous);
+  assert.equal(missing.athletes[0].waves[0].score, 8);
+  const corrected = {id:'22',athletes:[{id:'leo',total:7.9,waves:[{id:'2012953',n:1,score:7.9}]}]};
+  retainPublishedScores(corrected, previous);
+  assert.equal(corrected.athletes[0].waves[0].score, 7.9);
+  assert.equal(corrected.athletes[0].total, 7.9);
+  const anotherHeat = {id:'23',athletes:[{id:'leo',waves:[]}]};
+  retainPublishedScores(anotherHeat, previous);
+  assert.equal(anotherHeat.athletes[0].waves.length, 0);
+});
+
+test('risca só uma máxima e uma mínima quando as cinco notas estão disponíveis', () => {
+  assert.deepEqual(discardedVotes(first), []);
+  assert.deepEqual(discardedVotes(last), [3, 2]);
+  assert.deepEqual(discardedVotes(panel([8, 8, 8, 8, 8.5])), [4, 0]);
+  assert.deepEqual(discardedVotes(panel([8, 8, 8, 8, 8])), [0, 1]);
+  assert.deepEqual(discardedVotes(panel([2, 2, 1.8, 2.2, 1.8])), [3, 2]);
+});
+
+test('recolhe seis segundos após o quinto voto, mesmo se a média chegar no intervalo', t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const expired = [];
+  const tracker = createEvaluationTracker(id => expired.push(id));
+  const old = {id: '1', score: 8};
+  const wave = {id: '2', score: null};
+  const next = {id: '3', score: null};
+  const live = [{id: '22', status: 'active', athletes: [{waves: [old, wave]}]}];
+  tracker.update(live, {1: last, 2: first});
+  t.mock.timers.tick(15000);
+  assert.deepEqual([old, wave].filter(tracker.visible), [wave]);
+  tracker.votes('2', last);
+  t.mock.timers.tick(3500);
+  wave.score = 7.73;
+  live[0].athletes[0].waves.push(next);
+  tracker.update(live, {1: last, 2: last});
+  t.mock.timers.tick(2499);
+  assert.deepEqual([old, wave, next].filter(tracker.visible), [wave, next]);
+  t.mock.timers.tick(1);
+  assert.deepEqual(expired, ['2']);
+  tracker.update(live, {1: last, 2: last});
+  assert.deepEqual([old, wave, next].filter(tracker.visible), [next]);
+});
+
+test('o painel também expira antes da média e não reaparece na oficialização', t => {
+  t.mock.timers.enable({apis: ['setTimeout']});
+  const tracker = createEvaluationTracker(() => {});
+  const wave = {id: '4', score: null};
+  const live = [{id: '23', status: 'active', athletes: [{waves: [wave]}]}];
+  tracker.update(live, {4: last});
+  t.mock.timers.tick(6000);
+  assert.equal(tracker.visible(wave), false);
+  wave.score = 7.73;
+  tracker.update(live, {4: last});
+  assert.equal(tracker.visible(wave), false);
+});
+
+test('distingue a contagem parcial, o painel completo e a média oficial', () => {
+  assert.equal(voteStatus(first, null), 'Em avaliação · 2/5');
+  assert.equal(voteStatus(last, null), 'Aguardando nota oficial');
+  assert.equal(voteStatus(last, 8), 'Nota oficial · 8.00');
 });

@@ -1,0 +1,13 @@
+data/
+test/
+node_modules/
+.env*
+.git/
+*.command
+render.yaml
+dist/
+app.js
+server.js
+lib/tv.js
+lib/live-tasks.js
+lib/saved.js
